@@ -3,7 +3,17 @@ require("dotenv").config(); // Loads the variables from fil .env
 
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
-  solidity: "0.8.28",
+  solidity: {
+    version: "0.8.28",
+    settings: {
+      evmVersion: "cancun",
+      viaIR: true, 
+      optimizer: { 
+        enabled: true,
+        runs: 200,
+      },
+    },
+  },
   networks: {
     // Adds configuration for sepolia
     sepolia: {

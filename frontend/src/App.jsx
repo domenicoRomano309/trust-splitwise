@@ -5,12 +5,12 @@ import TrustTokenABI from './abis/TrustToken.json';
 
 const localhost = false;
 
-const TRUST_TOKEN_ADDRESS = localhost 
-  ? "0x5FbDB2315678afecb367f032d93F642f64180aa3" 
+const TRUST_TOKEN_ADDRESS = localhost
+  ? "0x5FbDB2315678afecb367f032d93F642f64180aa3"
   : "0x956C8673451f8fC1F7607302709B79170EecD3E9";
 
-const TRUST_ADDRESS = localhost 
-  ? "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512" 
+const TRUST_ADDRESS = localhost
+  ? "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"
   : "0x43d3024037951b68A1Bbe63632725501217c7964";
 
 
@@ -18,7 +18,7 @@ function App() {
   const [account, setAccount] = useState(null);
   const [tokenContract, setTokenContract] = useState(null);
   const [trustContract, setTrustContract] = useState(null);
-  
+
   const [tokenBalance, setTokenBalance] = useState("0");
   const [ethBalance, setEthBalance] = useState("0");
 
@@ -73,7 +73,7 @@ function App() {
     return "Unknown error. Check the console for details.";
   };
 
-const getBalances = async (userAddress, contractInstance) => {
+  const getBalances = async (userAddress, contractInstance) => {
     console.log("=== START BALANCES DIAGNOSTIC ===");
     console.log("User Address:", userAddress);
     console.log("Current Token Contract Address:", TRUST_TOKEN_ADDRESS);
@@ -82,13 +82,13 @@ const getBalances = async (userAddress, contractInstance) => {
     try {
       console.log("1. Attempting to create BrowserProvider...");
       const provider = new ethers.BrowserProvider(window.ethereum);
-      
+
       console.log("2. Attempting to read ETH balance from the network...");
       const rawEthBalance = await provider.getBalance(userAddress);
-      
+
       console.log("3. Raw ETH balance received:", rawEthBalance.toString());
       const formattedEth = Number(ethers.formatEther(rawEthBalance)).toFixed(4);
-      
+
       setEthBalance(formattedEth);
       console.log("4. React ETH state successfully updated to:", formattedEth);
     } catch (ethError) {
@@ -100,7 +100,7 @@ const getBalances = async (userAddress, contractInstance) => {
       if (contractInstance) {
         console.log("5. Valid Token contract detected. Attempting balanceOf call...");
         const rawTokenBalance = await contractInstance.balanceOf(userAddress);
-        
+
         console.log("6. Raw Token balance received:", rawTokenBalance.toString());
         setTokenBalance(ethers.formatEther(rawTokenBalance));
         console.log("7. React TRST state successfully updated!");
@@ -116,16 +116,16 @@ const getBalances = async (userAddress, contractInstance) => {
 
   const loadGroupsData = async (contract, userAddress) => {
     try {
-      const count = await contract.groupCounter(); 
+      const count = await contract.groupCounter();
       let myGroups = [];
       let otherGroups = [];
-      
+
       for (let i = 1; i <= Number(count); i++) {
         const isMem = await contract.isMember(i, userAddress);
-        const groupData = await contract.groups(i); 
+        const groupData = await contract.groups(i);
         if (isMem) {
           myGroups.push({ id: i, name: groupData[0] });
-        } else if (groupData[1] === true) { 
+        } else if (groupData[1] === true) {
           otherGroups.push({ id: i, name: groupData[0] });
         }
       }
@@ -175,8 +175,8 @@ const getBalances = async (userAddress, contractInstance) => {
   const viewDebts = async () => {
     if (!trustContract || !selectedGroupId) return;
     setIsLoadingDebts(true);
-    setGroupDebts([]); 
-    
+    setGroupDebts([]);
+
     try {
       // Re-using our helper function
       const allMembers = await fetchGroupMembers(selectedGroupId);
@@ -187,9 +187,9 @@ const getBalances = async (userAddress, contractInstance) => {
           if (i !== j) {
             const debtorAddress = allMembers[i];
             const creditorAddress = allMembers[j];
-            const amountRaw = await trustContract.debts(selectedGroupId, debtorAddress, creditorAddress); 
-            
-            if (amountRaw > 0n) { 
+            const amountRaw = await trustContract.debts(selectedGroupId, debtorAddress, creditorAddress);
+
+            if (amountRaw > 0n) {
               currentDebts.push({
                 debtor: debtorAddress,
                 creditor: creditorAddress,
@@ -207,7 +207,7 @@ const getBalances = async (userAddress, contractInstance) => {
     setIsLoadingDebts(false);
   };
 
-const connectWallet = async () => {
+  const connectWallet = async () => {
     if (window.ethereum) {
       try {
         const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
@@ -243,7 +243,7 @@ const connectWallet = async () => {
       }
       const ethCost = (numTokens / 1000).toString();
       const tx = await tokenContract.mint({ value: ethers.parseEther(ethCost) });
-      await tx.wait(); 
+      await tx.wait();
       alert("Tokens bought successfully!");
       setBuyTokenAmount("");
       await getBalances(account, tokenContract);
@@ -262,7 +262,7 @@ const connectWallet = async () => {
       alert("Group created successfully!");
       setGroupName("");
       setMembersInput("");
-      await loadGroupsData(trustContract, account); 
+      await loadGroupsData(trustContract, account);
     } catch (error) {
       console.error(error);
       alert("❌ Error: " + parseError(error));
@@ -276,7 +276,7 @@ const connectWallet = async () => {
       await tx.wait();
       alert(`Successfully joined the group!`);
       setJoinGroupId("");
-      await loadGroupsData(trustContract, account); 
+      await loadGroupsData(trustContract, account);
     } catch (error) {
       console.error(error);
       alert("❌ Error: " + parseError(error));
@@ -292,7 +292,7 @@ const connectWallet = async () => {
       alert("Debt added successfully!");
       setCreditor("");
       setDebtAmount("");
-      if(selectedGroupId === groupId) viewDebts();
+      if (selectedGroupId === groupId) viewDebts();
     } catch (error) {
       console.error(error);
       alert("❌ Error: " + parseError(error));
@@ -304,14 +304,14 @@ const connectWallet = async () => {
     try {
       const parsedAmount = ethers.parseEther(settleAmount);
       const approveTx = await tokenContract.approve(TRUST_ADDRESS, parsedAmount);
-      await approveTx.wait(); 
+      await approveTx.wait();
       const settleTx = await trustContract.settleDebt(settleGroupId, settleCreditor, parsedAmount);
-      await settleTx.wait(); 
+      await settleTx.wait();
       alert("Debt settled successfully!");
       setSettleCreditor("");
       setSettleAmount("");
       await getBalances(account, tokenContract);
-      if(selectedGroupId === settleGroupId) viewDebts(); 
+      if (selectedGroupId === settleGroupId) viewDebts();
     } catch (error) {
       console.error(error);
       alert("❌ Error: " + parseError(error));
@@ -319,13 +319,95 @@ const connectWallet = async () => {
   };
 
   const simplifyDebts = async () => {
-    if (!trustContract) return;
+    if (!trustContract || !simplifyGroupId) return;
     try {
-      const tx = await trustContract.simplifyDebts(simplifyGroupId);
+      // 1. Otteniamo i membri e li normalizziamo in minuscolo per evitare sdoppiamenti
+      const rawMembers = await fetchGroupMembers(simplifyGroupId);
+      const allMembers = rawMembers.map(m => m.toLowerCase());
+      
+      let balances = {};
+      allMembers.forEach(m => balances[m] = 0n);
+
+      // Calcoliamo i bilanci netti (chi è in positivo e chi è in negativo)
+      for (let i = 0; i < allMembers.length; i++) {
+        for (let j = 0; j < allMembers.length; j++) {
+          if (i !== j) {
+            // Usiamo gli indirizzi originali per leggere dalla blockchain
+            const debtor = rawMembers[i];
+            const creditor = rawMembers[j];
+            const amountRaw = await trustContract.debts(simplifyGroupId, debtor, creditor);
+            
+            if (amountRaw > 0n) {
+              // Aggiorniamo i bilanci usando le chiavi in minuscolo
+              balances[debtor.toLowerCase()] -= amountRaw;
+              balances[creditor.toLowerCase()] += amountRaw;
+            }
+          }
+        }
+      }
+
+      // Dividiamo debitori e creditori
+      let debtors = [];
+      let creditors = [];
+      for (let member in balances) {
+        if (balances[member] < 0n) debtors.push({ address: member, amount: -balances[member] });
+        if (balances[member] > 0n) creditors.push({ address: member, amount: balances[member] });
+      }
+
+      // 3. Algoritmo Greedy fedele a Solidity
+      let newDebtors = [];
+      let newCreditors = [];
+      let newAmounts = [];
+
+      // Continuiamo finché ci sono debiti da saldare
+      while (debtors.length > 0 && creditors.length > 0) {
+        // ORDINAMENTO DECRESCENTE ad ogni ciclo: replica "maxCredit" e "maxDebt" di Solidity
+        // (Usiamo una funzione di sort sicura per i BigInt)
+        debtors.sort((a, b) => a.amount < b.amount ? 1 : (a.amount > b.amount ? -1 : 0));
+        creditors.sort((a, b) => a.amount < b.amount ? 1 : (a.amount > b.amount ? -1 : 0));
+
+        let d = debtors[0];
+        let c = creditors[0];
+        
+        let minAmount = d.amount < c.amount ? d.amount : c.amount;
+
+        // ethers.getAddress() trasforma di nuovo l'indirizzo minuscolo nel formato standard (Checksum)
+        newDebtors.push(ethers.getAddress(d.address));
+        newCreditors.push(ethers.getAddress(c.address));
+        newAmounts.push(minAmount);
+
+        // Sottraiamo l'importo scambiato
+        d.amount -= minAmount;
+        c.amount -= minAmount;
+
+        // Se uno dei due ha saldato tutto, lo rimuoviamo dall'array
+        if (d.amount === 0n) debtors.shift();
+        if (c.amount === 0n) creditors.shift();
+      }
+
+      // 4. Invio transazione
+      const messageHash = ethers.solidityPackedKeccak256(
+        ["uint256", "address[]", "address[]", "uint256[]"],
+        [simplifyGroupId, newDebtors, newCreditors, newAmounts]
+      );
+
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      const signature = await signer.signMessage(ethers.getBytes(messageHash));
+
+      const tx = await trustContract.submitSimplifiedDebts(
+        simplifyGroupId, 
+        newDebtors, 
+        newCreditors, 
+        newAmounts, 
+        signature
+      );
+      
       await tx.wait();
       alert(`Group debts simplified successfully!`);
       setSimplifyGroupId("");
       if(selectedGroupId === simplifyGroupId) viewDebts(); 
+      
     } catch (error) {
       console.error(error);
       alert("❌ Error: " + parseError(error));
@@ -335,7 +417,7 @@ const connectWallet = async () => {
   return (
     <div style={{ padding: '20px', fontFamily: 'sans-serif', maxWidth: '600px', margin: '0 auto' }}>
       <h1 style={{ textAlign: 'center' }}>Trust Splitwise DApp</h1>
-      
+
       {!account ? (
         <div style={{ textAlign: 'center', marginTop: '50px' }}>
           <button onClick={connectWallet} style={{ padding: '15px 30px', fontSize: '18px', backgroundColor: '#FF9800', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>
@@ -345,22 +427,22 @@ const connectWallet = async () => {
       ) : (
         <div>
           <div style={{ backgroundColor: '#f9f9f9', padding: '15px', borderRadius: '8px', border: '1px solid #ddd', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-            <p style={{ margin: '5px 0', fontSize: '14px', wordBreak: 'break-all' }}>Wallet: <strong style={{color: 'green'}}>{account}</strong></p>
+            <p style={{ margin: '5px 0', fontSize: '14px', wordBreak: 'break-all' }}>Wallet: <strong style={{ color: 'green' }}>{account}</strong></p>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px' }}>
-              <p style={{ margin: '0' }}>ETH: <strong style={{color: '#2196F3', fontSize: '18px'}}>{ethBalance}</strong></p>
-              <p style={{ margin: '0' }}>TRST: <strong style={{color: '#ff9800', fontSize: '18px'}}>{tokenBalance}</strong></p>
+              <p style={{ margin: '0' }}>ETH: <strong style={{ color: '#2196F3', fontSize: '18px' }}>{ethBalance}</strong></p>
+              <p style={{ margin: '0' }}>TRST: <strong style={{ color: '#ff9800', fontSize: '18px' }}>{tokenBalance}</strong></p>
             </div>
           </div>
-          
+
           <hr style={{ margin: '20px 0' }} />
-          
+
           <h2>🪙 Get Trust Tokens</h2>
           <div style={{ padding: '15px', border: '1px solid #eee', borderRadius: '8px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <input 
-                type="number" placeholder="Number of TRST to buy (e.g. 50)" 
-                value={buyTokenAmount} onChange={(e) => setBuyTokenAmount(e.target.value)} 
-                style={{ padding: '8px' }} 
+              <input
+                type="number" placeholder="Number of TRST to buy (e.g. 50)"
+                value={buyTokenAmount} onChange={(e) => setBuyTokenAmount(e.target.value)}
+                style={{ padding: '8px' }}
               />
               <button onClick={mintTokens} style={{ padding: '10px', backgroundColor: '#4CAF50', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '16px' }}>
                 Buy {buyTokenAmount || 0} TRST (Cost: {buyTokenAmount ? (Number(buyTokenAmount) / 1000) : 0} ETH)
@@ -408,15 +490,15 @@ const connectWallet = async () => {
                   <option value="">-- Select Group ID --</option>
                   {userGroups.map(g => <option key={g.id} value={g.id}>{g.id} - {g.name}</option>)}
                 </select>
-                
+
                 {/* NEW: Dropdown for selecting the Creditor */}
                 <select value={creditor} onChange={(e) => setCreditor(e.target.value)} style={{ padding: '8px', cursor: 'pointer' }} disabled={!groupId}>
                   <option value="">-- Select Creditor --</option>
                   {groupMembers
                     .filter(m => m.toLowerCase() !== account?.toLowerCase()) // Exclude the current user!
                     .map((member, i) => (
-                    <option key={i} value={member}>{member}</option>
-                  ))}
+                      <option key={i} value={member}>{member}</option>
+                    ))}
                 </select>
 
                 <input type="number" placeholder="Amount (TRST)" value={debtAmount} onChange={(e) => setDebtAmount(e.target.value)} style={{ padding: '8px' }} />
@@ -439,8 +521,8 @@ const connectWallet = async () => {
                   {settleGroupMembers
                     .filter(m => m.toLowerCase() !== account?.toLowerCase()) // Exclude the current user!
                     .map((member, i) => (
-                    <option key={i} value={member}>{member}</option>
-                  ))}
+                      <option key={i} value={member}>{member}</option>
+                    ))}
                 </select>
 
                 <input type="number" placeholder="Amount (TRST)" value={settleAmount} onChange={(e) => setSettleAmount(e.target.value)} style={{ padding: '8px' }} />
@@ -457,8 +539,8 @@ const connectWallet = async () => {
             <p style={{ fontSize: '12px', color: '#666' }}>Use the greedy algorithm to minimize money transfers between members.</p>
             <div style={{ display: 'flex', gap: '10px' }}>
               <select value={simplifyGroupId} onChange={(e) => setSimplifyGroupId(e.target.value)} style={{ padding: '8px', flex: 1 }}>
-                  <option value="">-- Select Group --</option>
-                  {userGroups.map(g => <option key={g.id} value={g.id}>{g.id} - {g.name}</option>)}
+                <option value="">-- Select Group --</option>
+                {userGroups.map(g => <option key={g.id} value={g.id}>{g.id} - {g.name}</option>)}
               </select>
               <button onClick={simplifyDebts} style={{ padding: '8px 16px', backgroundColor: '#FFC107', color: 'black', border: 'none', borderRadius: '5px', cursor: 'pointer', fontWeight: 'bold' }}>Simplify</button>
             </div>
@@ -469,7 +551,7 @@ const connectWallet = async () => {
           <h2>📊 My Groups and Debts</h2>
           <div style={{ padding: '15px', border: '1px solid #eee', borderRadius: '8px', backgroundColor: '#f0f8ff' }}>
             <p style={{ fontSize: '14px' }}>Select a group you are part of to view the list of open debts.</p>
-            
+
             <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
               <select value={selectedGroupId} onChange={(e) => setSelectedGroupId(e.target.value)} style={{ padding: '8px', flex: 1, cursor: 'pointer' }}>
                 <option value="">-- Select a group --</option>
@@ -486,8 +568,8 @@ const connectWallet = async () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {groupDebts.map((debt, index) => (
                   <div key={index} style={{ padding: '10px', backgroundColor: 'white', border: '1px solid #ddd', borderRadius: '5px', fontSize: '13px' }}>
-                    <span style={{color: '#f44336'}}>Debtor:</span> {debt.debtor} <br/>
-                    <span style={{color: '#4CAF50'}}>Creditor:</span> {debt.creditor} <br/>
+                    <span style={{ color: '#f44336' }}>Debtor:</span> {debt.debtor} <br />
+                    <span style={{ color: '#4CAF50' }}>Creditor:</span> {debt.creditor} <br />
                     <strong>Amount: {debt.amount} TRST</strong>
                   </div>
                 ))}
