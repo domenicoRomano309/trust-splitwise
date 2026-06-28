@@ -1,5 +1,5 @@
 require("@nomicfoundation/hardhat-toolbox");
-require("dotenv").config(); // Loads the variables from fil .env
+require("hardhat-gas-reporter");
 
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
@@ -14,11 +14,9 @@ module.exports = {
       },
     },
   },
-  networks: {
-    // Adds configuration for sepolia
-    sepolia: {
-      url: process.env.ALCHEMY_API_KEY,
-      accounts: [process.env.SEPOLIA_PRIVATE_KEY]
-    }
+  gasReporter: {
+    enabled: true,
+    currency: "EUR",
+    L1: "ethereum", 
   }
 };

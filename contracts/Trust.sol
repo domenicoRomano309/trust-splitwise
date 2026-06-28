@@ -149,33 +149,33 @@ contract Trust {
         uint256[] calldata _amounts,
         bytes calldata _signature
     ) public {
-        require(groups[_groupId].exists, "Il gruppo non esiste");
+        require(groups[_groupId].exists, "The group does not exist");
         require(
             _debtors.length == _creditors.length &&
                 _creditors.length == _amounts.length,
-            "Lunghezza array non valida"
+            "Invalid array lenght"
         );
 
-        // 1. Ricostruiamo l'hash dei dati che il frontend ha firmato
+        // Reconstruct the hash of the data the frontend signed
         bytes32 messageHash = keccak256(
             abi.encodePacked(_groupId, _debtors, _creditors, _amounts)
         );
 
-        // 2. Aggiungiamo il prefisso standard di Ethereum (protegge dai replay attack)
+        // Add the standard Ethereum prefix (protects from replay attack)
         bytes32 ethSignedMessageHash = MessageHashUtils.toEthSignedMessageHash(
             messageHash
         );
 
-        // 3. Estraiamo l'indirizzo di chi ha firmato tramite ecrecover
+        // Estract the address of whom signed through ecrecover
         address signer = ECDSA.recover(ethSignedMessageHash, _signature);
 
-        // 4. Verifichiamo che a firmare sia stato il creatore del gruppo
+        // Verify the group creator is the one who signed
         require(
             signer == groups[_groupId].creator,
-            "Firma non valida o non sei il creatore"
+            "Invalid signature or you're not the creator"
         );
 
-        // 5. Azzeriamo i vecchi debiti del gruppo
+        // Put to 0 the old group debts
         uint256 memberCount = groups[_groupId].members.length;
         for (uint256 i = 0; i < memberCount; i++) {
             for (uint256 j = 0; j < memberCount; j++) {
@@ -185,7 +185,7 @@ contract Trust {
             }
         }
 
-        // 6. Scriviamo i nuovi debiti calcolati off-chain
+        // Write the new debts computed off-chain
         for (uint256 i = 0; i < _debtors.length; i++) {
             debts[_groupId][_debtors[i]][_creditors[i]] = _amounts[i];
         }
@@ -204,11 +204,10 @@ contract Trust {
             debts[_groupId][msg.sender][_creditor] >= _amount,
             "You don't owe so much to this person."
         );
-
-        // EFFECTS prima dell'INTERACTION per prevenire reentrancy
+        
         debts[_groupId][msg.sender][_creditor] -= _amount;
         
-        // Uso di SafeERC20 che effettua il revert automatico in caso di errore
+        // SafeTransferFrom automatically reverts in case of error
         trustToken.safeTransferFrom(msg.sender, _creditor, _amount);
 
         emit DebtSettled(_groupId, msg.sender, _creditor, _amount);

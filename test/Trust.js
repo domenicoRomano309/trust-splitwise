@@ -208,44 +208,89 @@ describe("Trust System - Full Suite", function () {
       });
     });
 
-    describe("simplifyDebts() - Greedy Algorithm", function () {
+describe("submitSimplifiedDebts()", function () {
+      
+      async function generateSignature(signer, groupId, debtors, creditors, amounts) {
+        const messageHash = ethers.solidityPackedKeccak256(
+          ["uint256", "address[]", "address[]", "uint256[]"],
+          [groupId, debtors, creditors, amounts]
+        );
+        
+        return await signer.signMessage(ethers.getBytes(messageHash));
+      }
 
       it("Require: Fails if the group does not exist", async function () {
-        const { trust } = await loadFixture(deployFixture);
-        await expect(trust.simplifyDebts(999))
-          .to.be.revertedWith("The group does not exist");
+        const { trust, owner } = await loadFixture(deployFixture);
+        
+        await expect(
+          trust.submitSimplifiedDebts(999, [], [], [], "0x")
+        ).to.be.revertedWith("The group does not exist");
       });
 
-      it("Success: Simplifies debts and emits DebtsSimplified", async function () {
+      it("Require: Fails if arrays have different lengths", async function () {
+        const { trust, addr1, addr2 } = await loadFixture(deployFixture);
+        await trust.createGroup("TestGroup", [addr1.address, addr2.address]);
+
+        await expect(
+          trust.submitSimplifiedDebts(1, [addr1.address], [], [], "0x")
+        ).to.be.revertedWith("Invalid array lenght");
+      });
+
+      it("Require: Fails with invalid signature or if signer is not the creator", async function () {
         const { trust, owner, addr1, addr2 } = await loadFixture(deployFixture);
-        await trust.createGroup("GreedyTest", [zeroAddress]);
-        await trust.connect(addr1).joinGroup(1);
-        await trust.connect(addr2).joinGroup(1);
+        await trust.createGroup("TestGroup", [addr1.address, addr2.address]);
 
-        // A -> B (10), B -> C (10) => A -> C (10)
-        await trust.connect(addr1).addDebt(1, owner.address, 10);
-        await trust.addDebt(1, addr2.address, 10);
+        const debtors = [addr1.address];
+        const creditors = [addr2.address];
+        const amounts = [100];
 
-        await expect(trust.simplifyDebts(1))
+        const invalidSignature = await generateSignature(addr1, 1, debtors, creditors, amounts);
+
+        await expect(
+          trust.submitSimplifiedDebts(1, debtors, creditors, amounts, invalidSignature)
+        ).to.be.revertedWith("Invalid signature or you're not the creator");
+      });
+
+      it("Success: Submits simplified debts and emits DebtsSimplified", async function () {
+        const { trust, owner, addr1, addr2 } = await loadFixture(deployFixture);
+        
+        await trust.createGroup("TestGroup", [addr1.address, addr2.address]);
+
+        const debtors = [addr1.address];
+        const creditors = [addr2.address];
+        const amounts = [50];
+
+        // The owner signs the data
+        const signature = await generateSignature(owner, 1, debtors, creditors, amounts);
+
+        await expect(
+          trust.submitSimplifiedDebts(1, debtors, creditors, amounts, signature)
+        )
           .to.emit(trust, "DebtsSimplified")
           .withArgs(1);
       });
 
-      it("Logic: Simplification correctly zeros out intermediate debts", async function () {
+      it("Logic: Successfully overwrites old debts with the new ones off-chain", async function () {
         const { trust, owner, addr1, addr2 } = await loadFixture(deployFixture);
-        await trust.createGroup("GreedyTest", [zeroAddress]);
-        await trust.connect(addr1).joinGroup(1);
-        await trust.connect(addr2).joinGroup(1);
+        
+        // createGroup adds addr1 e addr2 to the group
+        await trust.createGroup("TestGroup", [addr1.address, addr2.address]);
 
-        // Scenario: A -> B (10), B -> C (10). Net: B is zero.
-        await trust.connect(addr1).addDebt(1, owner.address, 10);
-        await trust.addDebt(1, addr2.address, 10);
+        // Old debt: addr1 owes 100 to owner
+        await trust.connect(addr1).addDebt(1, owner.address, 100);
 
-        await trust.simplifyDebts(1);
+        // New debts computed off-chain: addr1 owes 50 to addr2
+        const debtors = [addr1.address];
+        const creditors = [addr2.address];
+        const amounts = [50];
 
-        // If simplified, A owes C directly. A should no longer owe B.
-        await expect(trust.connect(addr1).settleDebt(1, owner.address, 10))
-          .to.be.revertedWith("You don't owe so much to this person.");
+        const signature = await generateSignature(owner, 1, debtors, creditors, amounts);
+        await trust.submitSimplifiedDebts(1, debtors, creditors, amounts, signature);
+
+        // Verify the old debt was correctly deleted
+        await expect(
+          trust.connect(addr1).settleDebt(1, owner.address, 100)
+        ).to.be.revertedWith("You don't owe so much to this person.");
       });
 
     });

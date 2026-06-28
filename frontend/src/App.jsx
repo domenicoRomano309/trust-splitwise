@@ -3,15 +3,9 @@ import { ethers } from 'ethers';
 import TrustABI from './abis/Trust.json';
 import TrustTokenABI from './abis/TrustToken.json';
 
-const localhost = false;
 
-const TRUST_TOKEN_ADDRESS = localhost
-  ? "0x5FbDB2315678afecb367f032d93F642f64180aa3"
-  : "0x956C8673451f8fC1F7607302709B79170EecD3E9";
-
-const TRUST_ADDRESS = localhost
-  ? "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"
-  : "0x43d3024037951b68A1Bbe63632725501217c7964";
+const TRUST_TOKEN_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+const TRUST_ADDRESS = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
 
 
 function App() {
@@ -78,7 +72,7 @@ function App() {
     console.log("User Address:", userAddress);
     console.log("Current Token Contract Address:", TRUST_TOKEN_ADDRESS);
 
-    // 1. ETH READ (Isolated and independent)
+    // ETH read
     try {
       console.log("1. Attempting to create BrowserProvider...");
       const provider = new ethers.BrowserProvider(window.ethereum);
@@ -95,7 +89,7 @@ function App() {
       console.error("❌ ETH READ ERROR:", ethError);
     }
 
-    // 2. TOKEN READ (Isolated and independent)
+    // Token read
     try {
       if (contractInstance) {
         console.log("5. Valid Token contract detected. Attempting balanceOf call...");
@@ -136,7 +130,7 @@ function App() {
     }
   };
 
-  // HELPER FUNCTION: Fetches all members for a specific group ID
+  // Fetches all members for a specific group ID
   const fetchGroupMembers = async (id) => {
     if (!trustContract || !id) return [];
     try {
@@ -155,7 +149,7 @@ function App() {
     }
   };
 
-  // HANDLERS for Dropdowns: Update the ID and fetch the members automatically
+  // handlers for dropdowns: update the ID and fetch the members automatically
   const handleGroupIdChange = async (e) => {
     const newId = e.target.value;
     setGroupId(newId);
@@ -178,7 +172,6 @@ function App() {
     setGroupDebts([]);
 
     try {
-      // Re-using our helper function
       const allMembers = await fetchGroupMembers(selectedGroupId);
 
       let currentDebts = [];
@@ -321,24 +314,24 @@ function App() {
   const simplifyDebts = async () => {
     if (!trustContract || !simplifyGroupId) return;
     try {
-      // 1. Otteniamo i membri e li normalizziamo in minuscolo per evitare sdoppiamenti
+      // get the members and normalize them to lowercase to avoid duplicates
       const rawMembers = await fetchGroupMembers(simplifyGroupId);
       const allMembers = rawMembers.map(m => m.toLowerCase());
       
       let balances = {};
       allMembers.forEach(m => balances[m] = 0n);
 
-      // Calcoliamo i bilanci netti (chi è in positivo e chi è in negativo)
+      // Compute the net balances
       for (let i = 0; i < allMembers.length; i++) {
         for (let j = 0; j < allMembers.length; j++) {
           if (i !== j) {
-            // Usiamo gli indirizzi originali per leggere dalla blockchain
+            // Use the original addresses to read from the blockchain
             const debtor = rawMembers[i];
             const creditor = rawMembers[j];
             const amountRaw = await trustContract.debts(simplifyGroupId, debtor, creditor);
             
             if (amountRaw > 0n) {
-              // Aggiorniamo i bilanci usando le chiavi in minuscolo
+              // Update the balances using the lowercase keys
               balances[debtor.toLowerCase()] -= amountRaw;
               balances[creditor.toLowerCase()] += amountRaw;
             }
@@ -346,7 +339,7 @@ function App() {
         }
       }
 
-      // Dividiamo debitori e creditori
+      // Divide debtors and creditors
       let debtors = [];
       let creditors = [];
       for (let member in balances) {
@@ -354,15 +347,14 @@ function App() {
         if (balances[member] > 0n) creditors.push({ address: member, amount: balances[member] });
       }
 
-      // 3. Algoritmo Greedy fedele a Solidity
+      // Greedy algorithm
       let newDebtors = [];
       let newCreditors = [];
       let newAmounts = [];
 
-      // Continuiamo finché ci sono debiti da saldare
+      // keep going as long as there are debts to pay off
       while (debtors.length > 0 && creditors.length > 0) {
-        // ORDINAMENTO DECRESCENTE ad ogni ciclo: replica "maxCredit" e "maxDebt" di Solidity
-        // (Usiamo una funzione di sort sicura per i BigInt)
+        // descending sorting at each cycle: copy of "maxCredit" and "maxDebt" from Solidity
         debtors.sort((a, b) => a.amount < b.amount ? 1 : (a.amount > b.amount ? -1 : 0));
         creditors.sort((a, b) => a.amount < b.amount ? 1 : (a.amount > b.amount ? -1 : 0));
 
@@ -371,21 +363,21 @@ function App() {
         
         let minAmount = d.amount < c.amount ? d.amount : c.amount;
 
-        // ethers.getAddress() trasforma di nuovo l'indirizzo minuscolo nel formato standard (Checksum)
+        // ethers.getAddress() converts the lowercase address back into the standard (Checksum) format
         newDebtors.push(ethers.getAddress(d.address));
         newCreditors.push(ethers.getAddress(c.address));
         newAmounts.push(minAmount);
 
-        // Sottraiamo l'importo scambiato
+        // Subtract the exchanged amount
         d.amount -= minAmount;
         c.amount -= minAmount;
 
-        // Se uno dei due ha saldato tutto, lo rimuoviamo dall'array
+        // If one of the two has paid everything, we remove them from the array
         if (d.amount === 0n) debtors.shift();
         if (c.amount === 0n) creditors.shift();
       }
 
-      // 4. Invio transazione
+      // Send the transaction
       const messageHash = ethers.solidityPackedKeccak256(
         ["uint256", "address[]", "address[]", "uint256[]"],
         [simplifyGroupId, newDebtors, newCreditors, newAmounts]
@@ -491,11 +483,11 @@ function App() {
                   {userGroups.map(g => <option key={g.id} value={g.id}>{g.id} - {g.name}</option>)}
                 </select>
 
-                {/* NEW: Dropdown for selecting the Creditor */}
+                {/* dropdown for selecting the creditor */}
                 <select value={creditor} onChange={(e) => setCreditor(e.target.value)} style={{ padding: '8px', cursor: 'pointer' }} disabled={!groupId}>
                   <option value="">-- Select Creditor --</option>
                   {groupMembers
-                    .filter(m => m.toLowerCase() !== account?.toLowerCase()) // Exclude the current user!
+                    .filter(m => m.toLowerCase() !== account?.toLowerCase()) // Exclude the current user
                     .map((member, i) => (
                       <option key={i} value={member}>{member}</option>
                     ))}
@@ -515,11 +507,11 @@ function App() {
                   {userGroups.map(g => <option key={g.id} value={g.id}>{g.id} - {g.name}</option>)}
                 </select>
 
-                {/* NEW: Dropdown for selecting the Creditor to pay */}
+                {/* dropdown for selecting the creditor to pay */}
                 <select value={settleCreditor} onChange={(e) => setSettleCreditor(e.target.value)} style={{ padding: '8px', cursor: 'pointer' }} disabled={!settleGroupId}>
                   <option value="">-- Select Creditor to Pay --</option>
                   {settleGroupMembers
-                    .filter(m => m.toLowerCase() !== account?.toLowerCase()) // Exclude the current user!
+                    .filter(m => m.toLowerCase() !== account?.toLowerCase()) // Exclude the current user
                     .map((member, i) => (
                       <option key={i} value={member}>{member}</option>
                     ))}
